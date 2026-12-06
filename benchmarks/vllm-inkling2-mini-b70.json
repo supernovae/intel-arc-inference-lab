@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "vllm-inkling2-mini-b70",
+  "evidence": "source-backed",
+  "workload": "Inkling-2-Mini (26.4B-A3.4B looped MoE, NVFP4/MXFP8) on vLLM XPU",
+  "hardware": "1 Intel Arc Pro B70 Xe2, 32 GB VRAM, Linux, stock 180 W power limit",
+  "protocol": "Paired-subprocess ABBA (A1/B1/B2/A2) across 4 prompts (code, math, refactor, prose), 256 greedy output tokens, max_model_len=4096, prefix caching off, text-only mode; plus 128K/256K Manifold-KV and 112-stream concurrency sweeps from the linked cookbook.",
+  "sources": [
+    "https://github.com/riceharvest/b70-cookbook/blob/6f4368f/docs/inkling2-mini.md",
+    "https://github.com/riceharvest/b70-cookbook/blob/6f4368f/bench/inkling2_kernel_abba_receipt.json",
+    "https://github.com/riceharvest/b70-cookbook/blob/6f4368f/bench/inkling2_dspark_fp8_abba_receipt.json",
+    "https://github.com/riceharvest/vllm/tree/xpu/inkling2-b70"
+  ],
+  "limitations": [
+    "Single-card (1x B70) vLLM XPU measurements reported by the cookbook author.",
+    "In the kernel-only ABBA (FP8_DENSE=0), B1==B2 matched on code and math, while Arm A vs Arm B and refactor/prose differed on near-tie greedy logits.",
+    "Arm B in the DSpark ABBA enables VLLM_INKLING2_FP8_DENSE=1 (BF16->FP8 dense), which intentionally shifts logits vs BF16."
+  ],
+  "metrics": [
+    {
+      "name": "decode",
+      "config": "ABBA Arm A (PyTorch/Triton/oneDNN fallback, FP8_DENSE=0, plain B=1)",
+      "value": 31.16,
+      "unit": "tok/s"
+    },
+    {
+      "name": "decode",
+      "config": "ABBA Arm B (custom Xe2 SYCL + CUTLASS DPAS kernels, FP8_DENSE=0, plain B=1)",
+      "value": 50.98,
+      "unit": "tok/s"
+    },
+    {
+      "name": "decode",
+      "config": "ABBA Arm B (Xe2 + DSpark K=7 + FP8_DENSE=1, B=1 mean)",
+      "value": 87.63,
+      "unit": "tok/s"
+    },
+    {
+      "name": "decode",
+      "config": "ABBA Arm B (Xe2 + DSpark K=7 + FP8_DENSE=1, B=1 code)",
+      "value": 116.5,
+      "unit": "tok/s"
+    },
+    {
+      "name": "decode",
+      "config": "256K context (FP8_DENSE=1 + manifold_2b2b + DSpark K=7, B=1)",
+      "value": 105.0,
+      "unit": "tok/s"
+    },
+    {
+      "name": "decode",
+      "config": "128K context + vision, 112 concurrent streams (BF16 KV, aggregate)",
+      "value": 1323.5,
+      "unit": "tok/s"
+    },
+    {
+      "name": "prefill",
+      "config": "cold real-codebase 3.8K tokens (CUTLASS Xe2 DPAS)",
+      "value": 3785.9,
+      "unit": "tok/s"
+    }
+  ]
+}

@@ -105,6 +105,7 @@ Bookmark this section if you run LLMs on **Arc Pro B70 / B65 / B60**. The Intel 
 | [**Hal9000AIML/arc-pro-b70-inference-setup-ubuntu-server**](https://github.com/Hal9000AIML/arc-pro-b70-inference-setup-ubuntu-server) | Automated Ubuntu Server setup scripts for multi-B70 vLLM tensor parallelism |
 | [**exzile/intel-arc-pro-fan-control**](https://github.com/exzile/intel-arc-pro-fan-control) | Linux fan curve, power limit, and clock control utility for Arc Pro B60/B70 |
 | [**riceharvest/b70-sram-superopt**](https://github.com/riceharvest/b70-sram-superopt) | Agent-ready B70/Xe2 kernel superopt harness: 4-target AOT ISA oracle, `<20s` scratch `.so` builder, paired ABAB runner, and L2-resident SRAM surrogate |
+| [**riceharvest/b70-cookbook**](https://github.com/riceharvest/b70-cookbook) | Single-B70 vLLM XPU recipes & ABBA receipts for Inkling-2-Mini (NVFP4/MXFP8, DSpark K=7, 128K/256K), Qwen3.8-27B, and Qwen3.6-35B-A3B |
 
 ### Core drivers, conformance & sister labs
 
