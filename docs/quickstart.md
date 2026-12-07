@@ -75,4 +75,4 @@ I’m working on vLLM on Arc too. Select **Intel XPU** in the vLLM installation 
 | Performance changed after reinstall | Recover the effective engine/model/driver versions and clock/power envelope before attributing the change to a kernel. |
 | Output changes across settings | Verify tokenizer, quantization, sampling and seeds. Use fixed greedy token-ID parity within one engine before performance comparisons. Include both revisions when reporting a mismatch. |
 
-Once one request succeeds, follow the [benchmark protocol](benchmarks.md).
+Once one request succeeds, follow the [benchmark protocol](benchmarks.md), and if you want agent-assisted kernel profiling and gated optimization trials on B70, see [Accelerating Intel Arc Kernel Optimization with X-Forge](x-forge.md).

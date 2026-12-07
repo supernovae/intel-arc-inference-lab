@@ -1,6 +1,7 @@
 """Exercise the portable Arc helpers without requiring a GPU in CI."""
 import json
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -95,3 +96,52 @@ class ArcHelpers(unittest.TestCase):
         too_much_slm = json.loads(run("xe2_occupancy.py", "--wg-size", "256", "--slm-kb", "192").stdout)
         self.assertEqual(too_much_slm["active_wgs_per_xecore"], 0)
         self.assertEqual(too_much_slm["limiting_factors"], ["slm_exceeds_xecore_limit"])
+
+    def test_xforge_detect_handles_absent_and_installed_stacks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            empty_bin = root / "empty"
+            empty_bin.mkdir()
+            empty_cache = root / "cache"
+            absent = json.loads(
+                run(
+                    "xforge_detect.py",
+                    "--search-path", str(empty_bin),
+                    "--cache-dir", str(empty_cache),
+                    "--no-probe",
+                ).stdout
+            )
+            self.assertFalse(absent["installed"])
+            self.assertEqual(absent["recommended_modes"], ["manual_arc_skill_loop"])
+
+            full_bin = root / "bin"
+            full_bin.mkdir()
+            for name in ("x-forge", "x-forge-skill", "x-forge-mcp", "ocloc", "claude", "unitrace"):
+                exe = full_bin / name
+                if name == "unitrace":
+                    exe.write_text("#!/bin/sh\necho 'EuStallSampling'\n")
+                else:
+                    exe.write_text("#!/bin/sh\nexit 0\n")
+                exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+            cal_dir = empty_cache / "calibration"
+            cal_dir.mkdir(parents=True)
+            (cal_dir / "b70.json").write_text("{}\n")
+
+            present = json.loads(
+                run(
+                    "xforge_detect.py",
+                    "--search-path", str(full_bin),
+                    "--cache-dir", str(empty_cache),
+                ).stdout
+            )
+            self.assertTrue(present["installed"])
+            self.assertTrue(present["capabilities"]["external_host_bridge"])
+            self.assertTrue(present["capabilities"]["model_run"])
+            self.assertTrue(present["capabilities"]["mcp_server"])
+            self.assertFalse(present["capabilities"]["opencl_builtin"])
+            self.assertTrue(present["capabilities"]["unitrace_eu_stall"])
+            self.assertFalse(present["capabilities"]["unitrace_compute_basic"])
+            self.assertIn("xforge_external_host_bridge", present["recommended_modes"])
+            self.assertIn("xforge_model_run", present["recommended_modes"])
+            self.assertTrue(any("libigdml" in note for note in present["notes"]))
+            self.assertEqual(len(present["calibrations"]), 1)

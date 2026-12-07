@@ -63,7 +63,9 @@ Most agents bring NVIDIA CUDA habits to Intel GPUs — assuming NVLink scaling, 
 - **Xe2 occupancy estimator & CUDA translation guide** (`scripts/xe2_occupancy.py`, `references/xe2-cuda-mapping.md`): models verified Xe2-core geometry (8 SIMD16 XVEs, 64 sub-groups/core, 128/256 GRF modes, 128 KB SLM) and maps CUDA warps, Shared Memory, Tensor Cores, PTX, and NCCL to where each feature belongs on Intel Arc.
 - **Bottleneck decision tree, VTune playbook & ABBA discipline**: walks GPU-busy, Arithmetic Intensity, and VTune `XVE Active/Stall/Idle` / `L3 BW` / `XMX Busy` counters; forces tensor-dtype/scale-pointer verification before kernel edits, all-12-pair P2P verification on 4× B70, strict stock/candidate/candidate/stock runs, exact greedy token-ID parity, and both full-window + common-overlap concurrency reporting.
 
-Read the full skill: [SKILL.md](skills/intel-arc-inference/SKILL.md) · [Hardware profiles](skills/intel-arc-inference/references/hardware.md) · [Xe2 ↔ CUDA mapping](skills/intel-arc-inference/references/xe2-cuda-mapping.md) · [Profiling & diagnosis](skills/intel-arc-inference/references/diagnosis.md) · [Xe2 architecture review](docs/xe2-architecture-review.md)
+- **X-Forge auto-detection & orchestration** (`scripts/xforge_detect.py`, `references/x-forge.md`): detects [IntelLabs/X-Forge](https://github.com/IntelLabs/X-Forge), `unitrace` (`ComputeBasic` / `EuStallSampling`), `vtune`, `ocloc`, and agent CLIs; when X-Forge is installed, orchestrates `x-forge calibrate`, `x-forge run --analyze-only`, and `--external-validate` / `--external-benchmark` host bridges for native Level Zero / OpenCL C engines like TensorFold while keeping all Arc exactness and ABBA gates intact.
+
+Read the full skill: [SKILL.md](skills/intel-arc-inference/SKILL.md) · [Hardware profiles](skills/intel-arc-inference/references/hardware.md) · [Xe2 ↔ CUDA mapping](skills/intel-arc-inference/references/xe2-cuda-mapping.md) · [Profiling & diagnosis](skills/intel-arc-inference/references/diagnosis.md) · [X-Forge orchestration](skills/intel-arc-inference/references/x-forge.md) · [X-Forge inference guide](docs/x-forge.md) · [Xe2 architecture review](docs/xe2-architecture-review.md)
 
 ---
 
@@ -104,6 +106,7 @@ Bookmark this section if you run LLMs on **Arc Pro B70 / B65 / B60**. The Intel 
 | [**MikeCaldera/intel-arc-pro-b70-qwen38-vllm**](https://github.com/MikeCaldera/intel-arc-pro-b70-qwen38-vllm) | Reproducible Qwen3.8-27B GPTQ INT4 + MTP4 setup on B70 using vLLM XPU |
 | [**Hal9000AIML/arc-pro-b70-inference-setup-ubuntu-server**](https://github.com/Hal9000AIML/arc-pro-b70-inference-setup-ubuntu-server) | Automated Ubuntu Server setup scripts for multi-B70 vLLM tensor parallelism |
 | [**exzile/intel-arc-pro-fan-control**](https://github.com/exzile/intel-arc-pro-fan-control) | Linux fan curve, power limit, and clock control utility for Arc Pro B60/B70 |
+| [**IntelLabs/X-Forge**](https://github.com/IntelLabs/X-Forge) | Intel Labs' agentic inference optimization harness (`unitrace`/VTune profiling, roofline calibration, gated Triton/SYCL/OpenCL kernel trials, MCP server & `--external-benchmark` bridge) — [our B70/TensorFold guide](docs/x-forge.md) |
 | [**riceharvest/b70-sram-superopt**](https://github.com/riceharvest/b70-sram-superopt) | Agent-ready B70/Xe2 kernel superopt harness: 4-target AOT ISA oracle, `<20s` scratch `.so` builder, paired ABAB runner, and L2-resident SRAM surrogate |
 | [**riceharvest/b70-cookbook**](https://github.com/riceharvest/b70-cookbook) | Single-B70 vLLM XPU recipes & ABBA receipts for Inkling-2-Mini (NVFP4/MXFP8, DSpark K=7, 128K/256K), Qwen3.8-27B, and Qwen3.6-35B-A3B |
 
@@ -119,6 +122,7 @@ Bookmark this section if you run LLMs on **Arc Pro B70 / B65 / B60**. The Intel 
 | Path | What's there |
 | --- | --- |
 | [`docs/xe2-architecture-review.md`](docs/xe2-architecture-review.md) | Fact-checked Xe2/Xe3 architecture review, quantified Xe2 ↔ CUDA mapping, Roofline & VTune playbook, and bottleneck decision tree |
+| [`docs/x-forge.md`](docs/x-forge.md) | How to install, calibrate, and orchestrate [IntelLabs/X-Forge](https://github.com/IntelLabs/X-Forge) for vLLM/SYCL stacks and native TensorFold OpenCL C kernels |
 | [`docs/tensorfold-b70.md`](docs/tensorfold-b70.md) | Deep dive on Qwen4 FP8, cold prefill, all 5 native TFQ packs, native MTP, and open optimization targets |
 | [`docs/upstream.md`](docs/upstream.md) | Full PR-by-PR upstream tracker for TensorFold, Tessera, vLLM, and Kybern, plus defect-reporting norms |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | Benchmark catalog, reproduction protocol, and the standalone Level Zero P2P collective probe |
