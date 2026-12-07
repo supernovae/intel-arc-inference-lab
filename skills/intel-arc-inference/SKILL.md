@@ -1,6 +1,6 @@
 ---
 name: intel-arc-inference
-description: Measure, profile, and tune local LLM inference on Intel Arc B390 (Panther Lake Xe3 iGPU) and Intel Arc Pro B60, B65, and B70 (Battlemage Xe2 discrete GPUs). Use whenever working on Xe2/Xe3 or Level Zero / OpenCL / SYCL / ESIMD / XMX DPAS kernels, ocloc builds, TensorFold, Tessera, vLLM XPU, SGLang XPU, llama.cpp SYCL, TTFT, decode speed, FP8/TFQ/EXL3/INT4 quantization, speculative decoding (MTP, DFlash2), prefix caching, or TP2/TP4 PCIe P2P scaling.
+description: Measure, profile, and tune local LLM inference on Intel Arc B390 (Panther Lake Xe3 iGPU) and Intel Arc Pro B60, B65, and B70 (Battlemage Xe2 discrete GPUs). Use whenever working on Xe2/Xe3 or Level Zero / OpenCL / SYCL / ESIMD / XMX DPAS kernels, ocloc builds, IntelLabs/X-Forge orchestration, TensorFold, Tessera, vLLM XPU, SGLang XPU, llama.cpp SYCL, TTFT, decode speed, FP8/TFQ/EXL3/INT4 quantization, speculative decoding (MTP, DFlash2), prefix caching, or TP2/TP4 PCIe P2P scaling.
 ---
 
 # Intel Arc inference optimization
@@ -21,17 +21,21 @@ Do not carry CUDA or NVLink habits onto Intel Arc — read [Xe2 ↔ CUDA mapping
 
 ## Step 1: Establish the baseline
 
-1. **Hardware & stack capture.** Run `python3 scripts/arc_inventory.py` and read [GPU profiles](references/hardware.md) before choosing a compiler target (`ocloc -device bmg` for Xe2; separate Xe3 target for B390), subgroup width (`SIMD16`/`SIMD32`), or bandwidth budget.
+1. **Hardware & stack capture.** Run `python3 scripts/arc_inventory.py` and `python3 scripts/xforge_detect.py`, and read [GPU profiles](references/hardware.md) before choosing a compiler target (`ocloc -device bmg` for Xe2; separate Xe3 target for B390), subgroup width (`SIMD16`/`SIMD32`), bandwidth budget, or kernel-optimization harness. If `xforge_detect.py` reports **IntelLabs/X-Forge** installed, read [X-Forge orchestration](references/x-forge.md) and run `x-forge calibrate` once on the target GPU so real measured bandwidth and matmul ceilings feed both X-Forge and `rank_roofline.py`.
 2. **Freeze workload inputs.** Pin prompt token IDs, generation length, temperature/seed, draft depth, request arrival pattern, and prefix-cache state. Put weights, build caches, and logs on the storage requested by the operator. Record actual prompt lengths, cached tokens, and finish reasons.
 3. **Measure solo and real concurrency separately.** Run both the engine's native benchmark and a matching served request. For concurrent runs, report total useful tokens over the full elapsed window, per-stream rates, and throughput during the common decode overlap interval. A positive overlap window with complete responses proves the run actually exercised concurrency.
 4. **Compute the critical-rank roofline.** Count replicated dense layers + head, active routed expert weights, scales, KV reads, recurrent state (e.g., DeltaNet), and observable transfers per rank. Feed decimal GB/step, sustained GB/s, and committed output tokens/step into `scripts/rank_roofline.py` (add `--flops-per-step` and `--peak-tflops` for XMX vs. XVE compute ceilings and Ridge Point classification). For custom Xe2 kernels, check sub-group/SLM/GRF occupancy with `scripts/xe2_occupancy.py` before editing tiles. See [Roofline and profiling guide](references/diagnosis.md).
 
 ## Step 2: Run a controlled experiment
 
-Follow the three-layer toolchain (`intel_gpu_top`/`xpu-smi` → Level Zero timestamps + VTune `gpu-hotspots`/`gpu-offload` + `ONEDNN_VERBOSE=1` / `ocloc` spill check → engine bench) and walk the bottleneck decision tree in [Roofline and profiling guide](references/diagnosis.md) before editing any kernel or scheduler. Target the single largest **exposed** stage on the critical path. Write down:
+Follow the three-layer toolchain (`intel_gpu_top`/`xpu-smi` → Level Zero timestamps + `unitrace` / VTune `gpu-hotspots`/`gpu-offload` + `ONEDNN_VERBOSE=1` / `ocloc` spill check → engine bench) and walk the bottleneck decision tree in [Roofline and profiling guide](references/diagnosis.md) before editing any kernel or scheduler. Target the single largest **exposed** stage on the critical path. Write down:
 - Hypothesized bottleneck and root cause
 - Expected ms/step or TTFT savings
 - What measurement would disprove the hypothesis
+
+**When X-Forge is installed (`xforge_detect.py` → `"installed": true`):** accelerate hotspot ranking and kernel iteration using [X-Forge orchestration](references/x-forge.md) while keeping all seven Arc rules active:
+- **PyTorch / SYCL serving stacks (`vLLM XPU`, `SGLang`, `llama.cpp` SYCL, `OpenVINO`, `native`):** run `x-forge run --analyze-only` with `--calibration` first to rank kernels under `unitrace` (`ComputeBasic`), audit `kernels.yaml` dtypes/shapes against Rule 3, then run `x-forge optimize` (plus `--fuse` and `--prove --prove-repeat 5`).
+- **Native Level Zero / OpenCL C engines (`TensorFold`, `Tessera`):** drive X-Forge through `--dsl opencl --kernel-repo <repo>` with `--external-validate` (`ocloc -device bmg` 0-warning/0-spill gate) and `--external-benchmark` (real contract + `0-ULP` parity + interleaved timing via `DONE` stdout contract), or use standalone `x-forge-skill profile` / `trial` / `benchmark` (or `x-forge-mcp` over SSH). Always override X-Forge's large-GEMM defaults (`GRF_MODE=256`, `DEFAULT_NUM_WARPS=32`) when `scripts/xe2_occupancy.py` shows narrow decode or sparse MoE (`m <= 8`) benefits from `128` GRF mode.
 
 Change one independent variable. Run **stock / candidate / candidate / stock** (ABBA), and restart the server fresh whenever a change touches startup, JIT/AOT binaries, cache format, or buffer layout. Rerun close results.
 
